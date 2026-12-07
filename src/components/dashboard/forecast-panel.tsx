@@ -58,6 +58,10 @@ export function ForecastPanel({ data }: ForecastPanelProps) {
       );
   }, [data, lane, evidence, officialRows]);
   const filtered = useMemo(() => laneRows.filter((row) => row.date.startsWith(month) && (direction === "all" || row.forecast === direction)), [direction, laneRows, month]);
+  const monthlyRows = laneRows.filter((row) => row.date.startsWith(month));
+  const sideway = monthlyRows.filter((row) => row.forecast === "sideway").length;
+  const noCall = monthlyRows.filter((row) => row.forecast === "no-call").length;
+  const missing = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate() - monthlyRows.length;
   const selected = filtered.find((row) => row.date === selectedDate);
   const selectedEvents = data.large_moves?.official.filter((row) => row.date === selectedDate && row.lane === (lane === "calendar" ? "Index + Astro" : "Hybrid + Volume")) ?? [];
   const years = useMemo(() => [...new Set(laneRows.map((row) => row.date.slice(0, 4)))].sort(), [laneRows]);
@@ -95,6 +99,11 @@ export function ForecastPanel({ data }: ForecastPanelProps) {
         <Select value={evidence} onValueChange={setEvidence}><SelectTrigger className="w-full sm:w-56" aria-label="Forecast evidence"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Calendar overview</SelectItem><SelectItem value="official">Published forecasts only</SelectItem><SelectItem value="oos">Walk-forward only</SelectItem></SelectContent></Select>
       </div>
       <AccuracyBar rows={filtered} />
+      <div className="flex flex-wrap gap-2 text-xs" aria-label="Monthly forecast capacity">
+        <Badge variant="outline">SIDEWAY {sideway} / {data.meta.validation.maximum_sideway_calls_per_month ?? 8}</Badge>
+        <Badge variant="outline">NO CALL {noCall} / {data.meta.validation.maximum_no_calls_per_month ?? 4}</Badge>
+        <Badge variant="outline">{missing} days without a row in this view</Badge>
+      </div>
       <ForecastCalendar month={month} rows={filtered} selectedDate={selected?.date} onMonthChange={setMonth} onSelect={(row) => setSelectedDate(row.date)} />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <details className="group border border-border bg-card" open={Boolean(selected)}>

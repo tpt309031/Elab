@@ -9,6 +9,8 @@ on:
       - ".github/workflows/daily-research.yml"
   schedule:
     - cron: "20 3 * * *"
+    - cron: "47 5 * * *"
+    - cron: "47 8 * * *"
   workflow_dispatch:
 
 permissions:
@@ -26,23 +28,54 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 0
 
+      - name: Check whether today's publication needs a retry
+        id: publication
+        shell: bash
+        env:
+          TRIGGER: ${{ github.event_name }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from datetime import datetime, timedelta, timezone
+          from pathlib import Path
+
+          now = datetime.now(timezone.utc)
+          closed = (now.date() - timedelta(days=1)).isoformat()
+          try:
+              payload = json.loads(Path("public/data/hybrid_research_core.json").read_text())
+              meta = payload["meta"]
+              generated = datetime.fromisoformat(meta["generated_at"].replace("Z", "+00:00"))
+              current = (meta["latest_closed_utc"] == closed and generated.date() == now.date()
+                         and generated.hour >= 3 and bool(payload.get("priority_events", {}).get("next")))
+          except (OSError, ValueError, KeyError):
+              current = False
+          skip = os.environ["TRIGGER"] == "schedule" and current
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print(f"skip={str(skip).lower()}", file=out)
+          PY
+
       - uses: actions/setup-python@v5
+        if: steps.publication.outputs.skip != 'true'
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: research/requirements-*.txt
 
       - name: Install research dependencies
+        if: steps.publication.outputs.skip != 'true'
         run: |
           python -m pip install -r research/requirements-core.txt
           python -m pip install pytest
 
       - name: Verify leakage, scoring, and learning invariants
+        if: steps.publication.outputs.skip != 'true'
         run: python -m pytest tests -q
 
       - name: Refresh market and walk-forward artifacts
+        if: steps.publication.outputs.skip != 'true'
         env:
           ELAB_ETF_FLOW_URL: ${{ vars.ELAB_ETF_FLOW_URL }}
           ELAB_ETF_FLOW_TOKEN: ${{ secrets.ELAB_ETF_FLOW_TOKEN }}
@@ -61,9 +94,11 @@ jobs:
           done
 
       - name: Verify immutable ledger and adaptive selection
+        if: steps.publication.outputs.skip != 'true'
         run: python research/verify_artifact.py
 
       - name: Commit evaluated forecasts
+        if: steps.publication.outputs.skip != 'true'
         shell: bash
         run: |
           git config user.name "elab-research-bot"
@@ -80,7 +115,7 @@ jobs:
           git push
 
       - name: Resolve recovered pipeline alert
-        if: success()
+        if: success() && steps.publication.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash

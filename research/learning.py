@@ -56,6 +56,7 @@ def load_learning_state(path: str | Path) -> dict[str, Any]:
     if (
         not isinstance(payload.get("forecasts", []), list)
         or not isinstance(payload.get("large_move_forecasts", []), list)
+        or not isinstance(payload.get("priority_event_forecasts", []), list)
         or not isinstance(payload.get("event_evaluations", []), list)
         or not isinstance(payload.get("selection_history", []), list)
         or not isinstance(payload.get("source_revisions", []), list)

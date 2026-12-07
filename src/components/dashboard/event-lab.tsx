@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { formatDate, formatPercent } from "@/lib/format";
 import type { EventEvaluation, ResearchArtifact } from "@/lib/types";
 import { MarketActivityPanel } from "@/components/dashboard/market-activity-panel";
+import { PriorityEventsPanel } from "@/components/dashboard/priority-events-panel";
 
 interface EventLabProps {
   data: ResearchArtifact;
@@ -55,6 +56,7 @@ export function EventLab({ data }: EventLabProps) {
 
   return (
     <div className="space-y-4">
+      <PriorityEventsPanel events={data.priority_events} />
       <MarketActivityPanel data={data} />
       <details className="border border-border bg-card p-4">
       <summary className="cursor-pointer text-sm font-medium">Legacy pivot / wick associations (not forecast accuracy)</summary>

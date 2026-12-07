@@ -104,3 +104,9 @@ refreshes that archive; the daily workflow also refreshes it and saves changed
 snapshots. Capture times and provider trading-date labels are never substituted
 for historical publication timestamps. See the source comparison and timestamp
 limitations in [the external data contract](data/external/README.md).
+# Priority Event Research
+
+The Decision screen highlights warnings for large moves, reversal pivots and
+sustained 7D/14D trends. **Volume & Event Lab** shows all probabilities and
+separates walk-forward results from immutable published results. See
+[the event protocol](docs/PRIORITY_EVENTS.md) for definitions and release checks.

@@ -298,6 +298,46 @@ def verify(artifact: dict[str, object], state: dict[str, object]) -> dict[str, o
         recalculated = event_metrics([*magnitude.get("historical", []), *official_magnitude])
         if recalculated != magnitude.get("metrics"):
             raise AssertionError("Large-move metrics disagree with stored predictions")
+    priority = artifact.get("priority_events")
+    if priority is not None:
+        from research.hybrid_core import FORECAST_LEAD_DAYS
+        from research.priority_events import SPECS, VERSION, maturity, priority_digest, priority_metrics
+
+        official = state.get("priority_event_forecasts", [])
+        historical = priority["historical"]
+        if priority["version"] != VERSION or official != priority["official"]:
+            raise AssertionError("Priority event artifact and ledger disagree")
+        seen_ids = set()
+        for row in official:
+            if row["id"] in seen_ids or row["digest"] != priority_digest(row):
+                raise AssertionError("Priority event identity or digest mismatch")
+            seen_ids.add(row["id"])
+            target = pd.Timestamp(row["date"], tz="UTC")
+            issued, cutoff = pd.Timestamp(row["issued_at"]), pd.Timestamp(row["information_cutoff"])
+            selected = pd.Timestamp(row["selection_at"])
+            if not cutoff + pd.Timedelta(hours=3) <= selected <= issued < target:
+                raise AssertionError("Priority event issued outside its UTC publication window")
+            if (row.get("evaluated_at") and pd.Timestamp(row["evaluated_at"]) < maturity(row)
+                    or not row.get("evaluated_at") and generated_at.tz_localize("UTC") >= maturity(row)):
+                raise AssertionError("Invalid priority event grade maturity")
+        for row in [*official, *historical]:
+            target = pd.Timestamp(row["date"])
+            last_label = pd.Timestamp(row["selection_end"]) + pd.Timedelta(days=SPECS[row["task"]].label_days - 1)
+            if last_label > target - pd.Timedelta(days=FORECAST_LEAD_DAYS):
+                raise AssertionError("Priority selection used an unavailable forward label")
+            expected_cutoff = target + pd.Timedelta(days=1 - FORECAST_LEAD_DAYS)
+            if pd.Timestamp(row["information_cutoff"]).tz_convert(None) != expected_cutoff:
+                raise AssertionError("Priority event cutoff does not match forecast lead")
+            if row["probability"] != row["candidates"][row["model"]] or any(
+                not 0 <= p <= 1 for p in row["candidates"].values()
+            ):
+                raise AssertionError("Invalid priority candidate probabilities")
+            threshold = row["candidate_thresholds"].get(row["model"])
+            eligible = not row.get("issued_at") or row["alert_evidence"][row["model"]]["alert_allowed"]
+            if row["alert_threshold"] != threshold or row["alert"] != (eligible and threshold is not None and row["probability"] >= threshold):
+                raise AssertionError("Priority alert disagrees with its validated threshold")
+        if priority_metrics(historical, official) != priority["metrics"]:
+            raise AssertionError("Priority event scores disagree with predictions")
     if not selection_history or selection_history[-1].get("as_of_closed") != latest_closed.strftime("%Y-%m-%d"):
         raise AssertionError("daily selection snapshot is missing")
     return {

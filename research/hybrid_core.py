@@ -538,7 +538,7 @@ def build_feature_frame(
             external_columns.extend([f"{column}_change_1", f"{column}_z30"])
     frame = frame[(frame["date"] >= pd.Timestamp("2017-08-17"))].copy()
 
-    forecast_cutoff = frame["date"]
+    forecast_cutoff = frame["date"] - pd.Timedelta(days=FORECAST_LEAD_DAYS - 1)
     for value_column, availability_column, imputed_column in (
         ("index_BTC", "index_BTC_available_at", "index_BTC_availability_imputed"),
         ("index_me", "index_me_available_at", "index_me_availability_imputed"),

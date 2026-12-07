@@ -51,3 +51,13 @@ def test_trade_gate_executes_only_positive_aligned_direction() -> None:
     assert rejected["trade_action"] == "flat"
     assert not bool(rejected["trade_eligible"])
     assert pd.isna(rejected["expectancy_lcb"])
+
+
+def test_quota_forced_direction_cannot_be_executed() -> None:
+    selection = pd.DataFrame([{"model": "Champion", "next_forecast": "up"}])
+    forecast = _forecast("up").assign(sideway_cap_override=True)
+    result = _apply_trade_gate(forecast, _metrics(), selection).iloc[0]
+    assert result["forecast"] == "up"
+    assert result["trade_action"] == "flat"
+    assert not bool(result["trade_eligible"])
+    assert "quota" in result["trade_gate_reason"]

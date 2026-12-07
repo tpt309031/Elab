@@ -94,6 +94,26 @@ def test_market_features_respect_two_session_publication_lead() -> None:
     assert pd.isna(future["daily_return"])
 
 
+def test_explicit_private_releases_respect_forecast_information_cutoff() -> None:
+    dates = pd.date_range("2024-01-01", periods=35)
+    market = pd.DataFrame({"timestamp": dates, "open": 100., "high": 102.,
+                           "low": 99., "close": 101., "volume": 200.})
+    indices = pd.DataFrame({"date": dates, "index_BTC": 55., "index_me": 51.,
+                            "index_BTC_available_at": dates - pd.Timedelta(hours=12),
+                            "index_BTC_availability_imputed": False,
+                            "index_me_available_at": dates - pd.Timedelta(days=1),
+                            "index_me_availability_imputed": False})
+    astro = pd.DataFrame({"date": dates, "finance": 50., "career": 50., "volatility": 50.,
+                          "composite": 50., "event": True, "regime": "normal",
+                          "astro_available_at": dates - pd.Timedelta(hours=12),
+                          "astro_availability_imputed": False})
+    frame, _ = build_feature_frame(indices, market, astro)
+    assert frame["index_BTC"].isna().all()
+    assert frame.loc[frame["date"].isin(dates), "index_me"].eq(51.).all()
+    assert frame["finance"].isna().all()
+    assert frame["astro_event"].eq(0.).all()
+
+
 def test_forecast_policy_caps_sideway_at_eight_per_month() -> None:
     dates = pd.date_range("2026-01-01", periods=40, freq="D")
     probabilities = np.tile(np.array([0.20, 0.60, 0.20]), (len(dates), 1))

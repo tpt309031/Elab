@@ -22,7 +22,7 @@ function utcDate(daysAgo = 0): string {
 
 export async function GET() {
   const checkedAt = new Date().toISOString();
-  const expectedClosedUtc = utcDate(1);
+  const expectedClosedUtc = utcDate(new Date(checkedAt).getUTCHours() < 3 ? 2 : 1);
   const response: SystemHealthResponse = {
     status: "healthy",
     checkedAt,
@@ -56,6 +56,12 @@ export async function GET() {
     const due = (date: string, days: number) => Date.now() >= new Date(`${date}T00:00:00Z`).getTime() + (days * 24 + 3) * 3_600_000;
     const overdueDailyGrades = (artifact.learning?.official_forecast_ledger ?? []).filter((row) => !row.evaluated_at && due(row.target_date ?? row.date, 1)).length;
     const overdueEventGrades = (artifact.large_moves?.official ?? []).filter((row) => !row.evaluated_at && due(row.date, row.horizon)).length;
+    const priority = artifact.priority_events;
+    const labelDays = new Map(priority?.tasks.map((task) => [task.key, task.label_days]));
+    const overduePriorityGrades = (priority?.official ?? []).filter((row) => {
+      const days = labelDays.get(row.task);
+      return !row.evaluated_at && days != null && due(row.date, days);
+    }).length;
     response.research = {
       oosEnd: artifact.meta.oos_end,
       stale: artifact.meta.oos_end < utcDate(10),
@@ -64,8 +70,9 @@ export async function GET() {
       etfLatestPublication: artifact.etf_flow?.health.latest_publication ?? null,
       overdueDailyGrades,
       overdueEventGrades,
+      overduePriorityGrades,
     };
-    if (overdueDailyGrades || overdueEventGrades) response.status = "unhealthy";
+    if (overdueDailyGrades || overdueEventGrades || overduePriorityGrades) response.status = "unhealthy";
     else if (response.status === "healthy" && (response.research.stale || response.research.volumeStatus !== "healthy")) response.status = "degraded";
   } catch (error) {
     response.status = "unhealthy";

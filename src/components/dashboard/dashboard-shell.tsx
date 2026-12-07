@@ -26,6 +26,7 @@ const panelLoader = () => <div className="min-h-64 animate-pulse border border-b
 const BacktestPanel = dynamic(() => import("@/components/dashboard/backtest-panel").then((module) => module.BacktestPanel), { loading: panelLoader });
 const DiagnosticsPanel = dynamic(() => import("@/components/dashboard/diagnostics-panel").then((module) => module.DiagnosticsPanel), { loading: panelLoader });
 const EventLab = dynamic(() => import("@/components/dashboard/event-lab").then((module) => module.EventLab), { loading: panelLoader });
+const PriorityEventsPanel = dynamic(() => import("@/components/dashboard/priority-events-panel").then((module) => module.PriorityEventsPanel), { loading: panelLoader });
 const ForecastPanel = dynamic(() => import("@/components/dashboard/forecast-panel").then((module) => module.ForecastPanel), { loading: panelLoader });
 const ModelPanel = dynamic(() => import("@/components/dashboard/model-panel").then((module) => module.ModelPanel), { loading: panelLoader });
 const PatternPanel = dynamic(() => import("@/components/dashboard/pattern-panel").then((module) => module.PatternPanel), { loading: panelLoader });
@@ -187,6 +188,7 @@ export function DashboardShell() {
         {(health.data?.status === "unhealthy" || data.health?.market.stale) && <div className="mb-4 flex gap-2 border border-red-500/30 bg-red-500/5 p-3 text-xs text-red-100"><AlertTriangle className="size-4 shrink-0 text-red-400" /><span>Research freshness check failed. Forecasts remain visible for audit, but no stale artifact should be treated as a new decision.</span></div>}
 
         <TabsContent value="decision" className="space-y-4">
+          <PriorityEventsPanel events={data.priority_events} compact />
           <div className="flex flex-col gap-3 border border-border bg-card p-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap gap-2">{[1, 3, 6, 12].map((months) => <Button key={months} size="sm" variant={windowMonths === String(months) ? "default" : "outline"} onClick={() => setWindowMonths(String(months))}>{months}M</Button>)}</div>
             <div className="grid grid-cols-2 gap-2 sm:flex">

@@ -66,6 +66,7 @@ from research.learning import (
 from research.model_candidates import model_availability_rows
 from research.volume import refresh_volume, volume_features
 from research.large_moves import build_large_move_research
+from research.priority_events import build_priority_research
 from research.checkpoints import checkpointed_walk_forward
 
 
@@ -207,6 +208,14 @@ def _core_payload(payload: dict[str, object]) -> dict[str, object]:
     events = dict(payload.get("large_moves", {}))
     events["historical"] = []
     core["large_moves"] = events
+    if "priority_events" in payload:
+        priority = dict(payload["priority_events"])
+        priority["historical"] = []
+        priority["official"] = [
+            {"id": row["id"], "task": row["task"], "date": row["date"], "evaluated_at": None}
+            for row in priority["official"] if not row.get("evaluated_at")
+        ]
+        core["priority_events"] = priority
     return core
 
 
@@ -370,7 +379,9 @@ def _apply_trade_gate(
         direction = str(row.get("forecast"))
         direction_agrees = champion_direction == direction
         next_session = row["date"] == output["date"].min()
-        executable = champion is not None and direction in {"up", "down"} and direction_agrees and next_session
+        quota_override = bool(row.get("sideway_cap_override", False))
+        executable = (champion is not None and direction in {"up", "down"} and direction_agrees
+                      and next_session and not quota_override)
         output.at[index, "trade_action"] = direction if executable else "flat"
         output.at[index, "trade_eligible"] = bool(executable)
         output.at[index, "execution_model"] = champion_name
@@ -383,6 +394,8 @@ def _apply_trade_gate(
         )
         if not next_session:
             reason = "FLAT: long-range outlook; requires a fresh date-specific execution decision"
+        elif quota_override:
+            reason = "FLAT: the monthly SIDEWAY quota overrode the model's preferred class"
         elif champion is None:
             reason = "FLAT: no candidate has a positive out-of-sample net-expectancy lower bound"
         elif direction == "sideway":
@@ -725,10 +738,15 @@ def main() -> None:
     print("Directional research ready; evaluating large-move models", flush=True)
     large_moves = build_large_move_research(frame, groups, market, learning_state, run_at,
                                           previous_payload.get("large_moves"), args.fast)
+    print("Running forward-only priority event research", flush=True)
+    priority_events = build_priority_research(frame, groups, market, learning_state,
+                                               previous_payload.get("priority_events"), args.fast)
+    run_at = priority_events["generated_at"]
     flow_history = spot_volume.merge(volume_features(spot_volume), on="date") if len(spot_volume) else spot_volume
     payload = {
         "etf_flow": etf_report(macro, frame, macro_health, learning_state, first_target[:10], etf_archive),
         "large_moves": large_moves,
+        "priority_events": priority_events,
         "market_activity": {"health": volume_health, "history": serialize_frame(flow_history)},
         "meta": {
             "schema_version": 5,

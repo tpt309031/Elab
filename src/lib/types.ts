@@ -406,7 +406,60 @@ export interface LargeMoveMetric {
   end: string;
 }
 
+export interface PriorityTask {
+  key: string;
+  family: "move" | "pivot" | "trend";
+  direction: "up" | "down" | "high" | "low";
+  window: number;
+  threshold: number;
+  confirmation: number;
+  label_days: number;
+}
+
+export interface PriorityForecast {
+  id: string;
+  task: string;
+  date: string;
+  evaluated_at: string | null;
+  probability: number;
+  base_probability: number;
+  alert_threshold: number | null;
+  alert_evidence: Record<string, { alert_allowed: boolean; oos_alerts: number; oos_hits: number }>;
+  model: string;
+  alert: boolean;
+  status: "pending" | "hit" | "false-alarm" | "missed" | "quiet";
+  event_date?: string | null;
+  ranked_candidates: string[];
+  live_selection_samples: number;
+}
+
+export interface PriorityMetric {
+  task: string;
+  source: "walk-forward" | "official";
+  model: string;
+  samples: number;
+  events: number;
+  hits: number;
+  false_alarms: number;
+  missed: number;
+  precision: number | null;
+  recall: number | null;
+  base_rate: number;
+  average_precision: number | null;
+  brier_skill: number | null;
+  median_lead_days: number | null;
+}
+
 export interface ResearchArtifact {
+  priority_events?: {
+    version: string;
+    generated_at: string;
+    tasks: PriorityTask[];
+    next: PriorityForecast[];
+    official: (Pick<PriorityForecast, "id" | "task" | "date" | "evaluated_at"> & Partial<PriorityForecast>)[];
+    metrics: PriorityMetric[];
+    evaluated_this_run: number;
+  };
   etf_flow?: {
     health: ExternalHealth;
     history: { date: string; available_at: string; etf_net_flow: number; cumulative_flow: number }[];
@@ -617,6 +670,7 @@ export interface SystemHealthResponse {
     etfLatestPublication?: string | null;
     overdueDailyGrades: number;
     overdueEventGrades: number;
+    overduePriorityGrades?: number;
   };
   status: "healthy" | "degraded" | "unhealthy";
   checkedAt: string;
